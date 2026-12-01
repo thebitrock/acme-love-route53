@@ -59,7 +59,7 @@ async function changeRecordSet(
   zoneId: string,
   action: "UPSERT" | "DELETE",
   name: string,
-  value: string,
+  values: string[],
 ): Promise<string | undefined> {
   const input: ChangeResourceRecordSetsCommandInput = {
     HostedZoneId: zoneId,
@@ -71,7 +71,7 @@ async function changeRecordSet(
             Name: name,
             Type: "TXT",
             TTL: 120,
-            ResourceRecords: [{ Value: `"${value}"` }],
+            ResourceRecords: values.map((v) => ({ Value: `"${v}"` })),
           },
         },
       ],
@@ -126,6 +126,9 @@ export function createRoute53Dns01Solver(
 
   const r53 = config.client ?? new Route53Client({ region });
   const preparations: ChallengePreparation[] = [];
+  // TXT values per record name: a domain and its wildcard share one name, and
+  // Route 53 keeps all values of a name in one record set.
+  const published = new Map<string, Set<string>>();
 
   async function getZoneId(target: string): Promise<string> {
     if (config.hostedZoneId) return config.hostedZoneId;
@@ -135,12 +138,15 @@ export function createRoute53Dns01Solver(
   const setDns = async (preparation: ChallengePreparation): Promise<void> => {
     preparations.push(preparation);
     const zoneId = await getZoneId(preparation.target);
+    const values = published.get(preparation.target) ?? new Set<string>();
+    values.add(preparation.value);
+    published.set(preparation.target, values);
     const changeId = await changeRecordSet(
       r53,
       zoneId,
       "UPSERT",
       preparation.target,
-      preparation.value,
+      [...values],
     );
 
     if (changeId) {
@@ -169,14 +175,22 @@ export function createRoute53Dns01Solver(
   };
 
   const cleanup = async (preparation: ChallengePreparation): Promise<void> => {
+    // acme-love calls cleanup itself; a second call for the same value is a no-op.
+    const values = published.get(preparation.target);
+    if (!values?.has(preparation.value)) return;
     const zoneId = await getZoneId(preparation.target);
-    await changeRecordSet(
-      r53,
-      zoneId,
-      "DELETE",
-      preparation.target,
-      preparation.value,
-    );
+    if (values.size === 1) {
+      // DELETE must name the record set exactly as it is now.
+      await changeRecordSet(r53, zoneId, "DELETE", preparation.target, [
+        preparation.value,
+      ]);
+      published.delete(preparation.target);
+      return;
+    }
+    values.delete(preparation.value);
+    await changeRecordSet(r53, zoneId, "UPSERT", preparation.target, [
+      ...values,
+    ]);
   };
 
   const cleanupAll = async (): Promise<void> => {

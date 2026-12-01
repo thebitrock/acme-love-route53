@@ -37,11 +37,8 @@ const solver = createRoute53Dns01Solver({
   region: "us-east-1",
 });
 
-// Solve challenges automatically
+// Solve challenges; acme-love removes the TXT records when it is done
 const ready = await account.solveDns01(order, solver);
-
-// Remove all _acme-challenge TXT records
-await solver.cleanupAll();
 
 // Finalize and download certificate
 const { derBase64Url } = await createAcmeCsr(
@@ -102,7 +99,7 @@ Required IAM permissions:
 
 ## Cleanup
 
-After certificate issuance, remove all `_acme-challenge` TXT records created during the solve:
+`account.solveDns01()` calls `cleanup` for every record it published (acme-love 2.8+), so nothing is left behind. A domain and its wildcard share one `_acme-challenge` name; the solver keeps both values in one record set and removes them one by one. If you call `setDns` yourself, remove the records with:
 
 ```typescript
 await solver.cleanupAll();
@@ -117,7 +114,7 @@ await solver.cleanup(preparation);
 ## Requirements
 
 - Node.js >= 22
-- acme-love >= 2.0.0
+- acme-love >= 2.3.1 (4.x supported)
 - @aws-sdk/client-route-53 >= 3.0.0
 
 ## License
