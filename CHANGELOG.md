@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/thebitrock/acme-love-route53/compare/v1.1.0...v1.1.1) (2026-12-01)
+
+### Bug Fixes
+
+- keep both TXT values of a domain and its wildcard; idempotent cleanup ([d37874a](https://github.com/thebitrock/acme-love-route53/commit/d37874a76626e6127ba594458931059a49efa226))
+
 ## [1.1.0](https://github.com/thebitrock/acme-love-route53/compare/v1.0.0...v1.1.0) (2026-02-01)
 
 ### Features
