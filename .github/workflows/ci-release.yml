@@ -56,10 +56,10 @@ jobs:
       group: release-${{ github.ref }}
       cancel-in-progress: false
 
+    # npm trusted publishing (OIDC): @semantic-release/npm exchanges the GitHub
+    # id-token for a short-lived publish token. No NPM_TOKEN secret is needed.
     env:
       NPM_CONFIG_PROVENANCE: true
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
     steps:
       - name: Checkout full history
@@ -72,15 +72,9 @@ jobs:
         with:
           node-version: "22.x"
           cache: npm
-          registry-url: "https://registry.npmjs.org"
 
       - name: Install
         run: npm ci
-
-      - name: Sanity check npm auth
-        run: |
-          npm config get registry
-          npm whoami
 
       - name: Build
         run: npm run build
